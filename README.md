@@ -469,6 +469,14 @@ GSLB_JWT_COOKIE_SECURE=true
 docker build -t gslb:latest .
 ```
 
+### Creating a release
+
+Run the **bump version and draft release** workflow on `main`, then open and
+merge the release PR using the link in the workflow summary. Merging the PR
+creates a tag and draft release. Review and publish the draft to build and push
+the image. An optional version override is available if a version tag already
+exists.
+
 ### Renovate
 
 The scheduled Renovate workflow uses a GitHub App. Install the app on this

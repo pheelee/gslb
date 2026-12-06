@@ -2,10 +2,18 @@ name: bump version and draft release
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Optional version override
+        required: false
+        type: string
+  pull_request:
+    types: [closed]
+    branches: [main]
 
 jobs:
   bump:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -20,21 +28,49 @@ jobs:
         id: cz
         uses: commitizen-tools/commitizen-action@338bbd841b75aaee6bf5340e1fa12f6ab58ff9ff # 0.27.1
         with:
-          push: true
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          push: false
+          manual_version: ${{ inputs.version }}
 
-      - name: Extract release notes from changelog
-        if: steps.cz.outputs.version != steps.cz.outputs.previous_version
-        run: awk '/^## /{n++} n==1; n==2{exit}' CHANGELOG.md > /tmp/release-notes.md
-
-      - name: Create draft release
+      - name: Push release branch
         if: steps.cz.outputs.version != steps.cz.outputs.previous_version
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.cz.outputs.version }}
         run: |
-          gh release create "$VERSION" \
+          branch="release/bump-$VERSION"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "Open and merge the release PR: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1" >> "$GITHUB_STEP_SUMMARY"
+
+  draft:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release/bump-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout merged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Create tag and draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          version=$(awk '$1 == "version:" { print $2; exit }' .cz.yaml)
+          if [ -z "$version" ] || [ "$BRANCH" != "release/bump-$version" ]; then
+            echo "Release branch does not match the configured version" >&2
+            exit 1
+          fi
+          awk '/^## /{n++} n==1; n==2{exit}' CHANGELOG.md > /tmp/release-notes.md
+          test -s /tmp/release-notes.md
+          git push origin "HEAD:refs/tags/$version"
+          gh release create "$version" \
+            --verify-tag \
             --draft \
-            --title "$VERSION" \
-            --notes-file /tmp/release-notes.md \
-            --target main
+            --title "$version" \
+            --notes-file /tmp/release-notes.md

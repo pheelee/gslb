@@ -3,8 +3,17 @@ name: draft release
 on:
   workflow_dispatch:
     inputs:
+      bump:
+        description: Version part to increment
+        required: true
+        default: patch
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
       version:
-        description: Optional version override
+        description: Optional explicit version, overrides the increment (for example 1.0.0-rc.1)
         required: false
         type: string
 
@@ -21,18 +30,27 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install commitizen
-        run: pipx install commitizen==4.20.1
-
-      - name: Determine version and release notes
+      - name: Determine version
         id: release
         env:
-          MANUAL_VERSION: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
+          OVERRIDE: ${{ inputs.version }}
         run: |
-          version=$(cz bump --dry-run --yes --get-next $MANUAL_VERSION)
-          cz bump --dry-run --yes --changelog $MANUAL_VERSION \
-            | awk '/^## /{n++} n==1; n==2{exit}' > /tmp/release-notes.md
-          test -s /tmp/release-notes.md
+          if [ -n "$OVERRIDE" ]; then
+            version="$OVERRIDE"
+          else
+            latest=$(git tag --list '[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+            IFS=. read -r major minor patch <<< "${latest:-0.0.0}"
+            case "$BUMP" in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              *) version="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid version: $version" >&2
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Create draft release
@@ -40,12 +58,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.release.outputs.version }}
         run: |
-          if gh release view "$VERSION" > /dev/null 2>&1; then
-            echo "Release $VERSION already exists" >&2
+          if gh release view "$VERSION" > /dev/null 2>&1 || git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null; then
+            echo "Release or tag $VERSION already exists" >&2
             exit 1
+          fi
+          prerelease=()
+          if [[ "$VERSION" == *-* ]]; then
+            prerelease=(--prerelease)
           fi
           gh release create "$VERSION" \
             --draft \
+            "${prerelease[@]}" \
             --title "$VERSION" \
-            --notes-file /tmp/release-notes.md \
+            --generate-notes \
             --target "$GITHUB_SHA"

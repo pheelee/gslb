@@ -471,11 +471,11 @@ docker build -t gslb:latest .
 
 ### Creating a release
 
-Run the **draft release** workflow on `main`. It derives the next version from
-the conventional commits since the latest tag and creates a draft release with
-generated notes; no commit is pushed to `main`. Review and publish the draft to
-create the tag, build and push the image. An optional version override is
-available.
+Run the **draft release** workflow on `main` and choose whether to increment the
+patch, minor or major version of the latest tag, or enter an explicit version.
+It creates a draft release with notes generated from the merged pull requests
+(grouped by label, see `.github/release.yml`); no commit is pushed to `main`.
+Review and publish the draft to create the tag, build and push the image.
 
 ### Renovate
 

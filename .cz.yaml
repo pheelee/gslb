@@ -1,6 +1,7 @@
+---
 commitizen:
-  name: cz_conventional_commits
-  version: 0.0.0
-  version_scheme: semver
-  tag_format: $version
   major_version_zero: true
+  name: cz_conventional_commits
+  tag_format: $version
+  version: 0.1.0
+  version_scheme: semver

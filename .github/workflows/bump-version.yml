@@ -1,0 +1,40 @@
+name: bump version and draft release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  bump:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Create bump and changelog
+        id: cz
+        uses: commitizen-tools/commitizen-action@338bbd841b75aaee6bf5340e1fa12f6ab58ff9ff # 0.27.1
+        with:
+          push: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract release notes from changelog
+        if: steps.cz.outputs.version != steps.cz.outputs.previous_version
+        run: awk '/^## /{n++} n==1; n==2{exit}' CHANGELOG.md > /tmp/release-notes.md
+
+      - name: Create draft release
+        if: steps.cz.outputs.version != steps.cz.outputs.previous_version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.cz.outputs.version }}
+        run: |
+          gh release create "$VERSION" \
+            --draft \
+            --title "$VERSION" \
+            --notes-file /tmp/release-notes.md \
+            --target main

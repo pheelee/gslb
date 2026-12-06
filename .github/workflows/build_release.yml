@@ -10,38 +10,14 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    name: Test backend
+    uses: ./.github/workflows/tests.yml
     permissions:
       contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Build frontend
-        working-directory: web
-        run: |
-          npm ci
-          npm run build
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      - name: Run Go tests
-        run: go test ./...
 
   build:
     runs-on: ubuntu-latest
     name: Build and push image
+    needs: test
     permissions:
       contents: read
       packages: write

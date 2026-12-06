@@ -119,7 +119,7 @@ services:
     
     # Health check
     healthcheck:
-      test: ["CMD", "/gslb", "-version"]
+      test: ["CMD", "/gslb", "-healthcheck", "-config", "/data/gslb.yaml"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -131,9 +131,7 @@ services:
 
     # Drop every Linux capability, then add back only what is needed.
     # The gslb binary needs no capabilities for HTTP/TCP health checks.
-    # Uncomment cap_add if ICMP health checks are configured: the kernel
-    # ignores file capabilities (set via setcap in the image) when
-    # no-new-privileges is active, so NET_RAW must be granted here.
+    # Uncomment cap_add if ICMP health checks require raw sockets.
     cap_drop:
       - ALL
     # cap_add:

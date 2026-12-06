@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "group:allNonMajor",
+    ":automergeMinor",
+    ":disableMajorUpdates"
+  ],
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "packageRules": [
+    {
+      "groupName": "Github Actions",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["*"],
+      "matchUpdateTypes": ["patch", "minor", "major"]
+    }
+  ]
+}

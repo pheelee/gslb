@@ -41,6 +41,7 @@ func run() error {
 	// Parse command line flags
 	configPath := flag.String("config", "gslb.yaml", "config file path")
 	showVersion := flag.Bool("version", false, "print version and exit")
+	checkHealth := flag.Bool("healthcheck", false, "check the local HTTP server and exit")
 	logJSON := flag.Bool("log-json", false, "output logs in JSON format")
 	flag.Parse()
 
@@ -48,6 +49,14 @@ func run() error {
 	if *showVersion {
 		fmt.Printf("%s version %s\n", programName, version)
 		return nil
+	}
+
+	if *checkHealth {
+		cfg, err := config.Load(*configPath)
+		if err != nil {
+			return fmt.Errorf("loading config: %w", err)
+		}
+		return probeHealth(cfg.ListenAddr)
 	}
 
 	// Setup structured logging
@@ -307,14 +316,14 @@ func historyCleanupLoop(ctx context.Context, s store.Store, retentionDays int) {
 // toAuthOIDCConfig converts the config-package OIDC struct to the types package struct.
 func toAuthOIDCConfig(c config.OIDCConfig) types.OIDCConfig {
 	return types.OIDCConfig{
-		Enabled:         c.Enabled,
-		Issuer:          c.Issuer,
-		ClientID:        c.ClientID,
-		ClientSecret:    c.ClientSecret,
-		RedirectURL:     c.RedirectURL,
-		Scopes:          c.Scopes,
-		RolesClaim:  c.RolesClaim,
-		DefaultRole: c.DefaultRole,
+		Enabled:      c.Enabled,
+		Issuer:       c.Issuer,
+		ClientID:     c.ClientID,
+		ClientSecret: c.ClientSecret,
+		RedirectURL:  c.RedirectURL,
+		Scopes:       c.Scopes,
+		RolesClaim:   c.RolesClaim,
+		DefaultRole:  c.DefaultRole,
 	}
 }
 

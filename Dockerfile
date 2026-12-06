@@ -25,6 +25,7 @@ RUN npm run build
 # Stage 2: Build Backend
 # -----------------------------------------------------------------------------
 FROM golang:1.26-alpine AS backend-builder
+ARG BUILD_VERSION=docker
 
 WORKDIR /build
 
@@ -47,7 +48,7 @@ COPY --from=frontend-builder /build/web/dist ./web/dist
 # -ldflags="-s -w" strips debug info for smaller binary
 # CGO_ENABLED=0 creates a static binary
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-    -ldflags="-s -w -X main.version=$(git describe --tags --always 2>/dev/null || echo 'docker')" \
+    -ldflags="-s -w -X main.version=${BUILD_VERSION}" \
     -o gslb \
     ./cmd/gslb
 RUN mkdir -p /data

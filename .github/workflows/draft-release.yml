@@ -1,0 +1,51 @@
+name: draft release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Optional version override
+        required: false
+        type: string
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install commitizen
+        run: pipx install commitizen==4.20.1
+
+      - name: Determine version and release notes
+        id: release
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+        run: |
+          version=$(cz bump --dry-run --yes --get-next $MANUAL_VERSION)
+          cz bump --dry-run --yes --changelog $MANUAL_VERSION \
+            | awk '/^## /{n++} n==1; n==2{exit}' > /tmp/release-notes.md
+          test -s /tmp/release-notes.md
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "Release $VERSION already exists" >&2
+            exit 1
+          fi
+          gh release create "$VERSION" \
+            --draft \
+            --title "$VERSION" \
+            --notes-file /tmp/release-notes.md \
+            --target "$GITHUB_SHA"

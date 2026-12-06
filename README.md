@@ -471,11 +471,11 @@ docker build -t gslb:latest .
 
 ### Creating a release
 
-Run the **bump version and draft release** workflow on `main`, then open and
-merge the release PR using the link in the workflow summary. Merging the PR
-creates a tag and draft release. Review and publish the draft to build and push
-the image. An optional version override is available if a version tag already
-exists.
+Run the **draft release** workflow on `main`. It derives the next version from
+the conventional commits since the latest tag and creates a draft release with
+generated notes; no commit is pushed to `main`. Review and publish the draft to
+create the tag, build and push the image. An optional version override is
+available.
 
 ### Renovate
 

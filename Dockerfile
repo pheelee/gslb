@@ -50,11 +50,12 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -ldflags="-s -w -X main.version=$(git describe --tags --always 2>/dev/null || echo 'docker')" \
     -o gslb \
     ./cmd/gslb
+RUN mkdir -p /data
 
 # -----------------------------------------------------------------------------
 # Stage 3: Production Image
 # -----------------------------------------------------------------------------
-FROM alpine:3.21
+FROM scratch
 
 # Import CA certificates and timezone data from builder
 COPY --from=backend-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
@@ -62,24 +63,8 @@ COPY --from=backend-builder /usr/share/zoneinfo /usr/share/zoneinfo
 
 # Copy the binary (owned by root, not writable by the runtime user)
 COPY --from=backend-builder /build/gslb /gslb
-
-# Create a non-root user, set up data dir, and embed cap_net_raw on the binary.
-#
-# cap_net_raw+ep lets the unprivileged gslb user open raw ICMP sockets (needed
-# for ICMP health checks).  The capability is stored as an xattr on the binary
-# itself; libcap is only needed at image-build time to write that xattr.
-#
-# NOTE: in Docker/Podman deployments that enforce no-new-privileges the kernel
-# ignores file capabilities.  Grant the capability at the container level with
-# --cap-add=NET_RAW (or cap_add in docker-compose) if ICMP health checks are used.
-RUN apk add --no-cache libcap && \
-    setcap cap_net_raw+ep /gslb && \
-    apk del libcap && \
-    adduser -D -u 1000 -s /sbin/nologin gslb && \
-    mkdir -p /data && \
-    chown gslb:gslb /data
-
-USER gslb
+COPY --from=backend-builder --chown=1000:1000 /data /data
+USER 1000:1000
 
 # Expose the default port
 EXPOSE 8090
@@ -92,7 +77,7 @@ WORKDIR /data
 
 # Health check — verifies the HTTP server is actually responding
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -qO- http://localhost:8090/health || exit 1
+    CMD ["/gslb", "-healthcheck", "-config", "/data/gslb.yaml"]
 
 # Run the application
 # Config path defaults to /data/gslb.yaml, can be overridden

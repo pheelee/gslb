@@ -291,9 +291,9 @@ The ICMP checker first attempts unprivileged ICMP (`udp4 / SOCK_DGRAM`), which w
 sudo setcap cap_net_raw+ep /usr/local/bin/gslb
 ```
 
-The Docker image already has this xattr set at build time (see [Docker](#docker)).
+The scratch Docker image does not include this file capability (see [Docker](#docker)).
 
-**Docker** — when `no-new-privileges` is active the kernel ignores file capabilities, so the capability must be granted at the container level instead:
+**Docker** — grant the capability at the container level when raw sockets are needed:
 
 ```yaml
 cap_drop:
@@ -424,10 +424,9 @@ The repository includes a production-ready multi-stage `Dockerfile` and a `docke
 
 The image is hardened by default:
 
-- **Non-root user** — runs as `gslb` (UID 1000); `/` is owned by root and not writable by the runtime user
-- **File capability** — `cap_net_raw+ep` is set on the binary at build time via `setcap`, enabling ICMP health checks without running as root (bare metal / Kubernetes without `no-new-privileges`)
-- **Minimal base** — Alpine 3.21 with only CA certificates and timezone data added
-- **Health check** — built-in `HEALTHCHECK` instruction
+- **Non-root user** — runs as UID/GID 1000; `/` is owned by root and not writable by the runtime user
+- **Minimal base** — scratch, with CA certificates and timezone data copied from the builder
+- **Health check** — the binary probes `/health` using the configured listen address
 
 ### docker-compose
 
@@ -445,7 +444,9 @@ The bundled `docker-compose.yml` includes:
 | `read_only` | `true` — root filesystem is read-only |
 | `tmpfs` | `/tmp` (64 MB) for transient files |
 
-> **ICMP health checks in Docker**: with `no-new-privileges:true` the kernel ignores file capabilities, so uncomment `cap_add: NET_RAW` in `docker-compose.yml` if any config uses ICMP health checks.
+> **ICMP health checks in Docker**: uncomment `cap_add: NET_RAW` in `docker-compose.yml` if raw sockets are needed.
+
+The image health check reads `/data/gslb.yaml` and the `GSLB_` environment overrides. If you start the server with a different config path, override the container health check to pass the same `-config` path to `/gslb -healthcheck`.
 
 ### Environment variables
 
@@ -467,6 +468,14 @@ GSLB_JWT_COOKIE_SECURE=true
 ```bash
 docker build -t gslb:latest .
 ```
+
+### Renovate
+
+The scheduled Renovate workflow uses a GitHub App. Install the app on this
+repository with contents and pull-request
+write access, then configure the `GHA_IRBE_AUTOMATION_APP_ID` repository
+variable and `GHA_IRBE_AUTOMATION_APP_PRIVATE_KEY` secret. The optional
+`GHCR_IO_TOKEN` secret provides GHCR access when needed.
 
 ---
 
